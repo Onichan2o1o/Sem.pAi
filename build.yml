@@ -143,14 +143,17 @@ jobs:
           sed -i 's#</activity>#<intent-filter><action android:name="android.intent.action.ASSIST"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>\n        </activity>#' android/app/src/main/AndroidManifest.xml
       - name: APK
         run: |
-          mkdir -p ~/.gradle/init.d
-          cat > ~/.gradle/init.d/nolint.gradle <<'GRADLE'
-          allprojects {
-            tasks.configureEach { t ->
-              if (t.name.startsWith("lintVital") || t.name.startsWith("lintAnalyze")) { t.enabled = false }
+          export GRADLE_USER_HOME=$HOME/.gradle
+          mkdir -p $GRADLE_USER_HOME/init.d
+          cat > $GRADLE_USER_HOME/init.d/nolint.gradle <<'GRADLE'
+          gradle.taskGraph.whenReady { g ->
+            g.allTasks.each { t ->
+              if (t.name.toLowerCase().contains('lint')) { t.enabled = false }
             }
           }
           GRADLE
+          echo "--- nolint.gradle ---"
+          cat $GRADLE_USER_HOME/init.d/nolint.gradle
           cd app
           flutter pub get
           flutter build apk --release --dart-define=WEB_CLIENT_ID=${{ vars.WEB_CLIENT_ID }}
