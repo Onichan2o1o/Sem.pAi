@@ -144,14 +144,16 @@ jobs:
       - name: APK
         run: |
           cd app
-          f=android/app/build.gradle.kts
-          [ -f "$f" ] || f=android/app/build.gradle
-          echo "Fayl: $f"
-          sed -i '0,/^android {/s//android {\n    lint { checkReleaseBuilds = false; abortOnError = false }/' "$f"
-          grep -n -A1 '^android {' "$f"
-          grep -q checkReleaseBuilds "$f" || { echo "XATO: lint sozlamasi qoshilmadi"; ls android/app; exit 1; }
           flutter pub get
-          flutter build apk --release --dart-define=WEB_CLIENT_ID=${{ vars.WEB_CLIENT_ID }}
+          D=$(printf 'WEB_CLIENT_ID=%s' "${{ vars.WEB_CLIENT_ID }}" | base64 -w0)
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon -Pdart-defines=$D -x lintVitalAnalyzeRelease -x lintVitalReportRelease -x lintVitalRelease
+          cd ..
+          apk=$(find . -name 'app-release.apk' | head -1)
+          echo "APK topildi: $apk"
+          mkdir -p build/app/outputs/flutter-apk
+          cp "$apk" build/app/outputs/flutter-apk/app-release.apk
       - uses: actions/upload-artifact@v4
         with:
           name: sempai-apk
