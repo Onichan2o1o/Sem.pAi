@@ -25,7 +25,11 @@ jobs:
       - name: Loyiha va rasmlar
         run: |
           mkdir -p app/lib app/assets
-          cp main.dart app/lib/
+          echo "Repodagi fayllar:"; find . -type f -not -path './.git/*' -not -path './app/*'
+          main=$(find . -name 'main*.dart' -not -path './app/*' -printf '%s %p\n' | sort -n | tail -1 | cut -d' ' -f2-)
+          if [ -z "$main" ]; then echo "XATO: main.dart yuklanmagan"; exit 1; fi
+          echo "Ishlatilayotgan kod: $main"
+          cp "$main" app/lib/main.dart
           find . -maxdepth 1 -iname '*.jpg' | while read f; do
             read w h <<< "$(identify -format '%w %h' "$f")"
             if [[ "$f" == *_hislar.jpg ]]; then
@@ -54,8 +58,8 @@ jobs:
             fi
           done
           find . -maxdepth 1 -name '*.png' ! -name icon.png -exec cp {} app/assets/ \;
-          if [ -f moda.zip ]; then unzip -oq moda.zip -d app/assets; fi
-          if [ -f hislar.zip ]; then unzip -oq hislar.zip -d app/assets; fi
+          find . -name 'moda*.zip' -not -path './app/*' | sort | while read z; do unzip -oq "$z" -d app/assets; done
+          find . -name 'hislar*.zip' -not -path './app/*' | sort | while read z; do unzip -oq "$z" -d app/assets; done
           cd app
           flutter create --org com.sempai --project-name sempai --platforms android .
           rm -rf test
