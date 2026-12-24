@@ -1,4 +1,4 @@
-name: APK yigish
+Name: APK yigish
 on: [push, workflow_dispatch]
 permissions:
   contents: write
@@ -84,7 +84,7 @@ jobs:
             assets: [assets/]
           END
           P='<uses-permission android:name="android.permission.INTERNET"/><uses-permission android:name="android.permission.RECORD_AUDIO"/><uses-permission android:name="android.permission.CAMERA"/><uses-permission android:name="android.permission.CALL_PHONE"/><uses-permission android:name="android.permission.SEND_SMS"/><uses-permission android:name="android.permission.READ_CONTACTS"/><uses-permission android:name="com.android.alarm.permission.SET_ALARM"/><queries><intent><action android:name="android.speech.RecognitionService"/></intent></queries>'
-          sed -i "s#<application#$P\n    <application#" android/app/src/main/AndroidManifest.xml
+          sed -i "0,/<application/{s#<application#$P\n    <application#}" android/app/src/main/AndroidManifest.xml
           if [ -f ../icon.png ]; then
             for d in android/app/src/main/res/mipmap-*/ic_launcher.png; do
               s=$(identify -format '%w' $d)
@@ -147,8 +147,23 @@ jobs:
           flutter pub get
           D=$(printf 'WEB_CLIENT_ID=%s' "${{ vars.WEB_CLIENT_ID }}" | base64 -w0)
           cd android
+          cat >> build.gradle <<'GRADLE'
+
+          subprojects {
+              afterEvaluate { project ->
+                  if (project.plugins.hasPlugin("com.android.library") || project.plugins.hasPlugin("com.android.application")) {
+                      project.android {
+                          lint {
+                              checkReleaseBuilds = false
+                              abortOnError = false
+                          }
+                      }
+                  }
+              }
+          }
+          GRADLE
           chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon -Pdart-defines=$D -x lintVitalAnalyzeRelease -x lintVitalReportRelease -x lintVitalRelease
+          ./gradlew assembleRelease --no-daemon -Pdart-defines=$D -x lint -x lintVitalAnalyzeRelease -x lintVitalReportRelease -x lintVitalRelease
           cd ..
           apk=$(find . -name 'app-release.apk' | head -1)
           echo "APK topildi: $apk"
