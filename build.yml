@@ -143,18 +143,13 @@ jobs:
           sed -i 's#</activity>#<intent-filter><action android:name="android.intent.action.ASSIST"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>\n        </activity>#' android/app/src/main/AndroidManifest.xml
       - name: APK
         run: |
-          export GRADLE_USER_HOME=$HOME/.gradle
-          mkdir -p $GRADLE_USER_HOME/init.d
-          cat > $GRADLE_USER_HOME/init.d/nolint.gradle <<'GRADLE'
-          gradle.taskGraph.whenReady { g ->
-            g.allTasks.each { t ->
-              if (t.name.toLowerCase().contains('lint')) { t.enabled = false }
-            }
-          }
-          GRADLE
-          echo "--- nolint.gradle ---"
-          cat $GRADLE_USER_HOME/init.d/nolint.gradle
           cd app
+          f=android/app/build.gradle.kts
+          [ -f "$f" ] || f=android/app/build.gradle
+          echo "Fayl: $f"
+          sed -i '0,/^android {/s//android {\n    lint { checkReleaseBuilds = false; abortOnError = false }/' "$f"
+          grep -n -A1 '^android {' "$f"
+          grep -q checkReleaseBuilds "$f" || { echo "XATO: lint sozlamasi qoshilmadi"; ls android/app; exit 1; }
           flutter pub get
           flutter build apk --release --dart-define=WEB_CLIENT_ID=${{ vars.WEB_CLIENT_ID }}
       - uses: actions/upload-artifact@v4
